@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Application Tracker</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; background-color: #f4f7f6; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+        h1 { color: #2c3e50; text-align: center; margin-bottom: 30px; }
+        
+        /* Form Styling */
+        #add-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 15px; margin-bottom: 30px; padding: 20px; border: 1px solid #ccc; border-radius: 6px; background-color: #ecf0f1; }
+        #add-form input, #add-form select { padding: 10px; border: 1px solid #bdc3c7; border-radius: 4px; }
+        #add-form button { background-color: #2ecc71; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 4px; transition: background-color 0.3s; }
+        #add-form button:hover { background-color: #27ae60; }
+
+        /* Table Styling */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #3498db; color: white; }
+        tr:nth-child(even) { background-color: #f8f8f8; }
+        .status-Applied { color: #3498db; font-weight: bold; }
+        .status-Interviewing { color: #f39c12; font-weight: bold; }
+        .status-Rejected { color: #e74c3c; font-weight: bold; }
+        .status-Offer { color: #2ecc71; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💼 Job Application Tracker</h1>
+
+        <form id="add-form">
+            <input type="text" id="company" placeholder="Company Name" required>
+            <input type="text" id="position" placeholder="Job Position" required>
+            <select id="status">
+                <option value="Applied">Applied</option>
+                <option value="Interviewing">Interviewing</option>
+                <option value="Offer">Offer</option>
+                <option value="Rejected">Rejected</option>
+            </select>
+            <button type="submit">Add Application</button>
+        </form>
+
+        <h2>Application List</h2>
+        <table id="applications-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Company</th>
+                    <th>Position</th>
+                    <th>Status</th>
+                    <th>Date Applied</th>
+                </tr>
+            </thead>
+            <tbody id="table-body">
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api/applications';
+        const tableBody = document.getElementById('table-body');
+        const form = document.getElementById('add-form');
+
+        // --- 1. Fetching Data (GET) ---
+        async function fetchApplications() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const applications = await response.json();
+                renderApplications(applications);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                tableBody.innerHTML = `<tr><td colspan="5" style="color: red; text-align: center;">Error loading data. Is the backend server running on port 3000?</td></tr>`;
+            }
+        }
+
+        function renderApplications(apps) {
+            tableBody.innerHTML = ''; // Clear existing rows
+            if (apps.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center;">No applications tracked yet.</td></tr>`;
+                return;
+            }
+            
+            apps.forEach(app => {
+                const row = tableBody.insertRow();
+                row.insertCell().textContent = app.id;
+                row.insertCell().textContent = app.company;
+                row.insertCell().textContent = app.position;
+                
+                // Status cell with dynamic class for coloring
+                const statusCell = row.insertCell();
+                statusCell.textContent = app.status;
+                statusCell.className = `status-${app.status.replace(/\s/g, '')}`; // e.g., 'status-Interviewing'
+
+                row.insertCell().textContent = app.date;
+            });
+        }
+
+        // --- 2. Adding Data (POST) ---
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault(); // Stop the form from doing a traditional page refresh
+
+            const newApplication = {
+                company: document.getElementById('company').value,
+                position: document.getElementById('position').value,
+                status: document.getElementById('status').value,
+            };
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(newApplication),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.message || 'Failed to add application.');
+                }
+
+                // If successful, clear the form and refresh the list
+                form.reset(); 
+                fetchApplications();
+
+            } catch (error) {
+                console.error('Error posting data:', error);
+                alert(`Error: ${error.message}. Check backend server status.`);
+            }
+        });
+
+
+        // Initial load
+        fetchApplications();
+    </script>
+</body>
+</html>
